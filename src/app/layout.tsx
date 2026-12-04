@@ -66,7 +66,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#f27a1a",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f27a1a" },
+    { media: "(prefers-color-scheme: dark)", color: "#16181d" },
+  ],
 };
 
 export default function RootLayout({
@@ -75,7 +78,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="tr" className={font.variable}>
+    <html lang="tr" className={font.variable} suppressHydrationWarning>
+      <head>
+        {/* Tema, ilk boyamadan önce uygulanır: karanlık modda beyaz yanıp sönme olmaz. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=JSON.parse(localStorage.getItem("kapidamart-local")||"{}").state?.theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}`,
+          }}
+        />
+      </head>
       <body>
         <JsonLd data={websiteJsonLd()} />
         <Providers>
