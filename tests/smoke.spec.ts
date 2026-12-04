@@ -88,7 +88,8 @@ test("uçtan uca: kupon, kargo seçimi, 3D Secure ve sipariş takibi", async ({ 
 
   await page.getByRole("link", { name: "Sepeti onayla" }).first().click();
   await expect(page).toHaveURL(/checkout/);
-  await page.getByText("Hızlı teslimat", { exact: true }).click();
+  // Altbilgide de "Hızlı teslimat" geçiyor; seçim ödeme formuyla sınırlanır.
+  await page.locator("#icerik").getByText("Hızlı teslimat", { exact: true }).click();
   await page.getByRole("checkbox").last().check();
   await page.getByRole("button", { name: /öde$/ }).click();
 
