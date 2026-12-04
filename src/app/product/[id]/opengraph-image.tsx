@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { PRODUCTS } from "@/server/catalog";
+import { productSvg } from "@/server/art";
+import { ART_SPECS, PRODUCTS } from "@/server/catalog";
 import { formatTry } from "@/lib/format";
 import { SITE_NAME } from "@/lib/site";
 
@@ -22,7 +23,11 @@ export default async function ProductOgImage({
   const p = PRODUCTS.find((x) => x.id === Number(id));
   const name = p?.productName ?? "Ürün";
   const cat = p?.categoryName ?? SITE_NAME;
-  const price = p ? formatTry(p.price) : "";
+  // Varsayılan OG fontunda ₺ glifi yok; "TL" yazılır.
+  const price = p ? `${formatTry(p.price).replace("₺", "").trim()} TL` : "";
+  const spec = p ? ART_SPECS.get(p.id)?.[0] : undefined;
+  // Ürün çizimi SVG olarak gömülür; ayrı bir dosya okumaya gerek kalmaz.
+  const art = spec ? `data:image/svg+xml;base64,${Buffer.from(productSvg(spec, 0)).toString("base64")}` : null;
 
   return new ImageResponse(
     (
@@ -34,8 +39,12 @@ export default async function ProductOgImage({
           height: "100%",
           background: "#fff5eb",
           padding: 72,
+          position: "relative",
         }}
       >
+        {art ? (
+          <img src={art} width={440} height={440} alt="" style={{ position: "absolute", right: 72, top: 95, borderRadius: 32 }} />
+        ) : null}
         <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
           <div
             style={{
@@ -74,7 +83,7 @@ export default async function ProductOgImage({
             textTransform: "uppercase",
           }}
         >
-          {cat}
+          {p?.brand ? `${p.brand} · ${cat}` : cat}
         </div>
         <div
           style={{
@@ -84,6 +93,7 @@ export default async function ProductOgImage({
             fontWeight: 800,
             color: "#1a1a1a",
             lineHeight: 1.2,
+            maxWidth: 600,
           }}
         >
           {name}

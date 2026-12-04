@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { filterProducts, paginate, PRODUCTS, type ProductQuery } from "./catalog.ts";
+import { ART_SPECS, CATEGORIES, facets, filterProducts, normalize, paginate, PRODUCTS, reviewsForProduct, type ProductQuery } from "./catalog.ts";
 
 const q = (over: Partial<ProductQuery>): ProductQuery => ({
   pageNumber: 1,
@@ -31,6 +31,38 @@ assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, "tr")));
 
 const phone = filterProducts(PRODUCTS, q({ pageSize: 50, searchTerm: "telefon" }));
 assert.ok(phone.length > 0);
+
+// Her ürünün markası, 4 görseli ve renk başına kendi çizimi var.
+for (const p of PRODUCTS) {
+  assert.ok(p.brand, `brand #${p.id}`);
+  assert.equal(p.images.length, 4, `images #${p.id}`);
+  assert.equal(ART_SPECS.get(p.id)?.length, Math.max(1, p.colors?.length ?? 0), `color art #${p.id}`);
+}
+assert.equal(CATEGORIES.length, 17);
+assert.equal(new Set(PRODUCTS.map((p) => p.id)).size, PRODUCTS.length, "unique ids");
+
+// Arama Türkçe karakterleri katlar: "kulaklik" → "Kulaklık".
+assert.equal(normalize("Çok Şık Kulaklık"), "cok sik kulaklik");
+assert.deepEqual(
+  filterProducts(PRODUCTS, q({ pageSize: 50, searchTerm: "kulaklik" })).map((p) => p.id),
+  filterProducts(PRODUCTS, q({ pageSize: 50, searchTerm: "kulaklık" })).map((p) => p.id),
+);
+
+// Marka filtresi ve facet sayıları tutarlı.
+const f = facets(PRODUCTS);
+const top = f.brands[0];
+assert.equal(filterProducts(PRODUCTS, q({ brands: [top.name] })).length, top.count);
+assert.ok(f.minPrice <= f.maxPrice);
+
+// İndirimli filtre ve puan sıralaması.
+assert.ok(filterProducts(PRODUCTS, q({ discounted: true })).every((p) => (p.discount ?? 0) > 0));
+const byRating = filterProducts(PRODUCTS, q({ sortBy: "rating", sortOrder: "desc" }));
+assert.ok(byRating.every((p, i) => i === 0 || byRating[i - 1].rating >= p.rating));
+
+// Yorumlar deterministik ve ürünün yorum sayısıyla aynı.
+const r1 = reviewsForProduct(PRODUCTS[0].id);
+assert.equal(r1.length, PRODUCTS[0].reviewCount);
+assert.deepEqual(r1, reviewsForProduct(PRODUCTS[0].id));
 
 const page = paginate([1, 2, 3, 4, 5], 2, 2);
 assert.deepEqual(page.content, [3, 4]);
