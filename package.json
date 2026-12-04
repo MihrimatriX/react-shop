@@ -4,11 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "media": "node --experimental-strip-types --no-warnings scripts/gen-media.ts",
+    "predev": "npm run media",
     "dev": "next dev",
+    "prebuild": "npm run media",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node --experimental-strip-types src/server/catalog.check.ts"
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "test": "node --experimental-strip-types --no-warnings src/server/catalog.check.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.96.2",
@@ -19,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@playwright/test": "1.63.0",
     "@types/node": "^24.12.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
