@@ -10,6 +10,8 @@ const allowOrigin = process.env.CORS_ORIGIN || "*";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
+  // Vitrin ekran görüntülerinde Next geliştirme rozeti görünmesin.
+  devIndicators: false,
   ...(pages
     ? {
         output: "export",

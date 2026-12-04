@@ -15,6 +15,11 @@ const MESSAGES: Record<string, string> = {
   RETURN_NOT_ALLOWED: "İade talebi yalnızca teslim edilmiş siparişler için oluşturulabilir.",
   DEMO_ADVANCE_INVALID_STATE: "Bu sipariş için simüle edilecek sonraki adım yok.",
   NOTIFICATION_NOT_FOUND: "Bildirim bulunamadı.",
+  SIZE_REQUIRED: "Lütfen bir beden seçin.",
+  PAYMENT_TX_NOT_FOUND: "Ödeme oturumu bulunamadı. Tekrar deneyin.",
+  PAYMENT_CODE_INVALID: "Doğrulama kodu hatalı.",
+  PAYMENT_NOT_VERIFIED: "Ödeme doğrulanmadı. 3D Secure adımını tamamlayın.",
+  PAYMENT_AMOUNT_CHANGED: "Sepet tutarı değişti. Ödemeyi tekrar onaylayın.",
 };
 
 export function ok<T>(data: T) {

@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       # API route sunucu ister; statik export'ta yer alamaz. Pages'te sahte API tarayıcıda çalışır.
       - run: rm -rf src/app/api
       - run: npm run build
@@ -32,6 +33,16 @@ jobs:
           NEXT_PUBLIC_MOCK_API: "true"
           NEXT_PUBLIC_SITE_URL: https://mihrimatrix.github.io/react-shop
           NEXT_TELEMETRY_DISABLED: 1
+      # Yayından önce statik çıktı, /react-shop alt yolunda sunulup duman testinden geçirilir.
+      - run: npx playwright install --with-deps chromium
+      - name: Duman testi (Playwright)
+        run: |
+          mkdir -p /tmp/site && ln -s "$PWD/out" /tmp/site/react-shop
+          python3 -m http.server 3200 -d /tmp/site >/dev/null 2>&1 &
+          npx playwright test --trace off
+        env:
+          BASE_URL: http://localhost:3200/react-shop
+          CI: "true"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

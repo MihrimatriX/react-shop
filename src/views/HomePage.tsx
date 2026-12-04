@@ -1,110 +1,114 @@
 import Link from "next/link";
+import { Countdown } from "../components/Countdown";
+import { HeroSlider } from "../components/HeroSlider";
+import { NewsletterForm } from "../components/NewsletterForm";
 import { ProductCard } from "../components/ProductCard";
+import { ProductRail } from "../components/ProductRail";
+import { RecentlyViewed } from "../components/RecentlyViewed";
+import { Icon } from "../components/ui/Icon";
 import { db } from "../server/store";
-
-const HERO = [
-  {
-    title: "Elektronikte süper fiyatlar",
-    sub: "TV, ses sistemi ve aksesuarlarda seçili ürünlerde ekstra indirim.",
-    href: "/shop?categoryId=1",
-    bg: "https://picsum.photos/seed/heroel/1200/400",
-  },
-  {
-    title: "Ev & yaşam haftası",
-    sub: "Mobilya, tekstil ve mutfak ürünlerinde kampanyalı fiyatlar.",
-    href: "/shop?categoryId=11",
-    bg: "https://picsum.photos/seed/herohome/1200/400",
-  },
-  {
-    title: "Kozmetik ve kişisel bakım",
-    sub: "Yüz bakımı, saç ürünleri ve daha fazlası — hızlı kargo.",
-    href: "/shop?categoryId=14",
-    bg: "https://picsum.photos/seed/herobeauty/1200/400",
-  },
-];
-
-const QUICK_CATS = [
-  { emoji: "📱", label: "Telefon", id: 9 },
-  { emoji: "📺", label: "Elektronik", id: 1 },
-  { emoji: "👟", label: "Ayakkabı", id: 10 },
-  { emoji: "🏠", label: "Ev", id: 11 },
-  { emoji: "🍼", label: "Anne & bebek", id: 13 },
-  { emoji: "🛒", label: "Süpermarket", id: 15 },
-  { emoji: "🚗", label: "Oto", id: 17 },
-  { emoji: "⚽", label: "Spor", id: 12 },
-];
-
-const TRUST = [
-  ["🚚", "250 ₺ üzeri kargo bedava*"],
-  ["🔒", "256 bit SSL güvenli ödeme"],
-  ["↩️", "14 gün içinde kolay iade*"],
-  ["⭐", "Onaylı müşteri yorumları"],
-];
 
 const FLASH = "/shop?sortBy=discount&sortOrder=desc";
 
+const BRANDS = ["Apple", "Samsung", "Nike", "Adidas", "Philips", "Sony", "LEGO", "Karaca", "L'Oréal", "Bosch", "Yamaha", "Mavi"];
+
 export function HomePage() {
   const campaigns = db.campaigns();
+  const categories = db.categories();
+  const flash = db.discounted().slice(0, 12);
+  const best = db.bestsellers().slice(0, 16);
+  const fresh = db.newArrivals().slice(0, 16);
+  const picks = db.featured().slice(0, 10);
 
   return (
-    <>
+    <div className="home">
       <div className="container">
-        <div className="trust-strip">
-          {TRUST.map(([icon, label]) => (
-            <div key={label} className="trust-item">
-              <span className="trust-icon">{icon}</span>
-              <span>{label}</span>
-            </div>
-          ))}
+        <div className="home__top">
+          <HeroSlider slides={campaigns.slice(0, 5)} />
+          <aside className="home__side">
+            <Link href="/shop?categoryId=9" className="promo-tile" style={{ background: "#1e3a8a", ["--tile" as string]: "#1e3a8a" }}>
+              <span>
+                <small>Telefon günleri</small>
+                <strong>Akıllı saatlerde %12&apos;ye varan indirim</strong>
+              </span>
+              <img src={campaigns[6]?.imageUrl} alt="" />
+            </Link>
+            <Link href="/shop?categoryId=15" className="promo-tile" style={{ background: "#166534", ["--tile" as string]: "#166534" }}>
+              <span>
+                <small>Süpermarket</small>
+                <strong>250 ₺ üzeri kargo bedava</strong>
+              </span>
+              <img src={campaigns[4]?.imageUrl} alt="" />
+            </Link>
+          </aside>
         </div>
 
-        <div className="hero-carousel">
-          {HERO.map((h) => (
-            <Link key={h.title} href={h.href} className="hero-slide">
-              <div className="hero-slide__bg" style={{ backgroundImage: `url(${h.bg})` }} />
-              <div className="hero-slide__content">
-                <h2>{h.title}</h2>
-                <p>{h.sub}</p>
-                <span className="btn btn-primary">Ürünleri incele</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ul className="trust" aria-label="Alışveriş avantajları">
+          <li>
+            <Icon name="truck" /> <span><b>Yarın kapında</b> 14:00&apos;e kadar sipariş ver</span>
+          </li>
+          <li>
+            <Icon name="refresh" /> <span><b>14 gün</b> ücretsiz iade</span>
+          </li>
+          <li>
+            <Icon name="shield" /> <span><b>3D Secure</b> güvenli ödeme</span>
+          </li>
+          <li>
+            <Icon name="tag" /> <span><b>HOSGELDIN10</b> ile ilk siparişe %10</span>
+          </li>
+        </ul>
       </div>
 
       <section className="container section">
         <div className="section-head">
-          <h2 className="section-title">Popüler kategoriler</h2>
+          <h2 className="section-title">Kategoriler</h2>
           <Link href="/shop" className="section-link">
-            Tümünü gör
+            Tüm ürünler <Icon name="chevronRight" size={16} />
           </Link>
         </div>
-        <div className="h-scroll">
-          {QUICK_CATS.map((c) => (
-            <Link key={c.id} href={`/shop?categoryId=${c.id}`} className="quick-cat">
-              <span className="quick-cat__icon">{c.emoji}</span>
-              {c.label}
+        <div className="catcircles">
+          {categories.map((c) => (
+            <Link key={c.id} href={`/shop?categoryId=${c.id}`} className="catcircle">
+              <span className="catcircle__img" style={{ background: c.color }}>
+                <img src={c.imageUrl} alt="" loading="lazy" />
+              </span>
+              {c.categoryName}
             </Link>
           ))}
         </div>
       </section>
 
-      <section id="kampanyalar" className="container section">
+      <section className="container section">
+        <div className="flash">
+          <div className="flash__head">
+            <div>
+              <h2 className="section-title">
+                <Icon name="bolt" filled /> Flaş fırsatlar
+              </h2>
+              <p>Gece yarısı yenilenir, stoklarla sınırlı.</p>
+            </div>
+            <Countdown />
+            <Link href={FLASH} className="btn btn-light btn-sm">
+              Tümünü gör
+            </Link>
+          </div>
+          <ProductRail products={flash} />
+        </div>
+      </section>
+
+      <section className="container section">
         <div className="section-head">
           <h2 className="section-title">Kampanyalar</h2>
-          <Link href={FLASH} className="section-link">
-            Tüm fırsatlar
-          </Link>
         </div>
-        <div className="h-scroll">
-          {campaigns.map((c) => (
-            <Link key={c.id} href={c.buttonHref ?? "/shop"} className="campaign-card">
-              <div className="campaign-card__img" style={{ backgroundImage: `url(${c.imageUrl})` }} />
-              <div className="campaign-card__body">
-                {c.discount ? <span className="badge">%{c.discount} indirim</span> : null}
-                <h3>{c.title}</h3>
-                <p>{c.subtitle}</p>
-              </div>
+        <div className="campaigns">
+          {campaigns.slice(2, 8).map((c) => (
+            <Link key={c.id} href={c.buttonHref ?? "/shop"} className="campaign" style={{ background: c.backgroundColor }}>
+              <img src={c.imageUrl} alt="" loading="lazy" />
+              <span className="campaign__copy">
+                {c.discount ? <span className="campaign__off">%{c.discount}</span> : null}
+                <strong>{c.title}</strong>
+                <small>{c.subtitle}</small>
+              </span>
             </Link>
           ))}
         </div>
@@ -112,34 +116,64 @@ export function HomePage() {
 
       <section className="container section">
         <div className="section-head">
-          <h2 className="section-title">Sizin için seçtiklerimiz</h2>
+          <h2 className="section-title">Çok satanlar</h2>
+          <Link href="/shop?sortBy=bestseller&sortOrder=desc" className="section-link">
+            Tümü <Icon name="chevronRight" size={16} />
+          </Link>
+        </div>
+        <ProductRail products={best} />
+      </section>
+
+      <section className="container section">
+        <div className="section-head">
+          <h2 className="section-title">Sana özel seçtiklerimiz</h2>
           <Link href="/shop" className="section-link">
-            Daha fazla ürün
+            Daha fazla <Icon name="chevronRight" size={16} />
           </Link>
         </div>
         <div className="grid-products">
-          {db.featured().slice(0, 12).map((p) => (
+          {picks.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
       </section>
 
-      <section className="container">
-        <div className="section section--soft">
-          <div className="section-head">
-            <h2 className="section-title">🔥 Flaş indirimler</h2>
-            <Link href={FLASH} className="section-link">
-              Tümünü gör
-            </Link>
-          </div>
-          <div className="grid-products">
-            {db.discounted().slice(0, 10).map((p) => (
-              <ProductCard key={p.id} product={p} />
+      <section className="container section">
+        <div className="brands">
+          <h2 className="section-title">Popüler markalar</h2>
+          <div className="brands__row">
+            {BRANDS.map((b) => (
+              <Link key={b} href={`/shop?brands=${encodeURIComponent(b)}`} className="brand-pill">
+                {b}
+              </Link>
             ))}
           </div>
         </div>
-        <p className="footnote">* Kampanya ve kargo koşulları demo amaçlıdır.</p>
       </section>
-    </>
+
+      <section className="container section">
+        <div className="section-head">
+          <h2 className="section-title">Yeni gelenler</h2>
+          <Link href="/shop?sortBy=newest&sortOrder=desc" className="section-link">
+            Tümü <Icon name="chevronRight" size={16} />
+          </Link>
+        </div>
+        <ProductRail products={fresh} />
+      </section>
+
+      <div className="container">
+        <RecentlyViewed />
+      </div>
+
+      <section className="container section">
+        <div className="newsletter">
+          <div>
+            <h2>Fırsatları ilk sen duy</h2>
+            <p>Haftalık kampanyalar ve sana özel kuponlar e-postana gelsin.</p>
+          </div>
+          <NewsletterForm />
+        </div>
+      </section>
+    </div>
   );
 }

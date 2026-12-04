@@ -1,4 +1,10 @@
 import type {
+  AdminStats,
+  Coupon,
+  Facets,
+  SearchSuggestion,
+  ShippingMethod,
+  ShippingMethodId,
   Address,
   ApiResponse,
   AuthUser,
@@ -71,8 +77,14 @@ export const api = {
   },
 
   products: {
-    page: (params: URLSearchParams) => req<SpringPage<Product>>(`/api/product?${params}`),
+    page: (params: URLSearchParams) => req<SpringPage<Product> & { facets: Facets }>(`/api/product?${params}`),
     one: (id: number) => req<Product>(`/api/product/${id}`),
+    related: (id: number) => req<Product[]>(`/api/product/${id}/related`),
+    together: (id: number) => req<Product[]>(`/api/product/${id}/together`),
+    bestsellers: () => req<Product[]>("/api/product/bestsellers"),
+    suggest: (q: string) => req<SearchSuggestion>(`/api/product/suggest?q=${encodeURIComponent(q)}`),
+    byIds: (ids: number[]) =>
+      req<SpringPage<Product>>(`/api/product?pageSize=100&ids=${ids.join(",")}`),
   },
 
   reviews: {
@@ -84,12 +96,33 @@ export const api = {
 
   cart: {
     get: (token: string) => req<CartDto>("/api/cart", { token }),
-    add: (token: string, productId: number, quantity: number) =>
-      req<CartDto>("/api/cart/add", { method: "POST", body: { productId, quantity }, token }),
-    update: (token: string, productId: number, quantity: number) =>
-      req<CartDto>("/api/cart/update", { method: "PUT", body: { productId, quantity }, token }),
-    remove: (token: string, productId: number) =>
-      req<CartDto>(`/api/cart/remove/${productId}`, { method: "DELETE", token }),
+    add: (token: string, productId: number, quantity: number, variant: { color?: string; size?: string } = {}) =>
+      req<CartDto>("/api/cart/add", { method: "POST", body: { productId, quantity, ...variant }, token }),
+    update: (token: string, lineId: string, quantity: number) =>
+      req<CartDto>("/api/cart/update", { method: "PUT", body: { lineId, quantity }, token }),
+    remove: (token: string, lineId: string) =>
+      req<CartDto>(`/api/cart/remove/${encodeURIComponent(lineId)}`, { method: "DELETE", token }),
+    applyCoupon: (token: string, code: string) =>
+      req<CartDto>("/api/cart/coupon", { method: "POST", body: { code }, token }),
+    removeCoupon: (token: string) => req<CartDto>("/api/cart/coupon", { method: "DELETE", token }),
+  },
+
+  checkout: {
+    shippingMethods: () => req<ShippingMethod[]>("/api/shipping-method"),
+    coupons: () => req<Coupon[]>("/api/coupon"),
+    start3ds: (token: string, amount: number) =>
+      req<{ txId: string; phoneMasked: string; amount: number; hint: string }>("/api/payment/3ds/start", { method: "POST", body: { amount }, token }),
+    verify3ds: (token: string, txId: string, code: string) =>
+      req<{ paymentToken: string }>("/api/payment/3ds/verify", { method: "POST", body: { txId, code }, token }),
+  },
+
+  admin: {
+    stats: (token: string) => req<AdminStats>("/api/admin/stats", { token }),
+    products: (token: string, params: URLSearchParams) => req<SpringPage<Product>>(`/api/admin/products?${params}`, { token }),
+    orders: (token: string, status?: string) => req<Order[]>(`/api/admin/orders${status ? `?status=${status}` : ""}`, { token }),
+    advance: (token: string, id: number) => req<Order>(`/api/admin/order/${id}/advance`, { method: "POST", token }),
+    updateProduct: (token: string, id: number, body: { unitPrice?: number; discount?: number; unitInStock?: number; isActive?: boolean }) =>
+      req<Product>(`/api/admin/product/${id}`, { method: "PUT", body, token }),
   },
 
   orders: {
@@ -98,7 +131,7 @@ export const api = {
     /** Sipariş sunucudaki sepetten oluşur; aynı anahtarla tekrar gönderim aynı siparişi döner. */
     create: (
       token: string,
-      body: { shippingAddressId: number; paymentMethodId: number; notes?: string },
+      body: { shippingAddressId: number; paymentMethodId: number; notes?: string; shippingMethod: ShippingMethodId; paymentToken: string },
       idempotencyKey: string,
     ) =>
       req<Order>("/api/order", {
@@ -138,6 +171,7 @@ export const api = {
     remove: (token: string, productId: number) =>
       req<null>(`/api/favorite/remove/${productId}`, { method: "DELETE", token }),
     check: (token: string, productId: number) => req<boolean>(`/api/favorite/check/${productId}`, { token }),
+    ids: (token: string) => req<number[]>("/api/favorite/ids", { token }),
   },
 
   settings: {

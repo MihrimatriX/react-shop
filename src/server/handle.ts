@@ -36,6 +36,7 @@ function session(r: { user: DemoUser; token: string }) {
     firstName: user.firstName,
     lastName: user.lastName,
     isEmailVerified: user.isEmailVerified,
+    role: user.role ?? "customer",
   });
 }
 
@@ -80,6 +81,13 @@ export async function handle(req: Request, slug: string[]) {
   if (is("GET", "campaign/active")) return ok(db.campaigns());
   if (is("GET", "product/featured")) return ok(db.featured());
   if (is("GET", "product/discounted")) return ok(db.discounted());
+  if (is("GET", "product/bestsellers")) return ok(db.bestsellers());
+  if (is("GET", "product/new")) return ok(db.newArrivals());
+  if (is("GET", "product/suggest")) return ok(db.suggest((q.get("q") ?? "").slice(0, 60)));
+  if (is("GET", "shipping-method")) return ok(db.shippingMethods());
+  if (is("GET", "coupon")) return ok(db.coupons());
+  if ((m = is("GET", "product/:id/related"))) return ok(db.related(Number(m.id)));
+  if ((m = is("GET", "product/:id/together"))) return ok(db.together(Number(m.id)));
   if ((m = is("GET", "product/category/:categoryId"))) return ok(db.byCategory(Number(m.categoryId)));
 
   if ((m = is("GET", "product/:id"))) {
@@ -102,6 +110,13 @@ export async function handle(req: Request, slug: string[]) {
         searchTerm: q.get("searchTerm") || undefined,
         minPrice: num("minPrice"),
         maxPrice: num("maxPrice"),
+        brands: q.get("brands")?.split(",").filter(Boolean).slice(0, 20),
+        minRating: num("minRating"),
+        inStock: q.get("inStock") === "true",
+        discounted: q.get("discounted") === "true",
+        fastDelivery: q.get("fastDelivery") === "true",
+        freeShipping: q.get("freeShipping") === "true",
+        ids: q.get("ids")?.split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 100),
       }),
     );
   }
@@ -143,18 +158,27 @@ export async function handle(req: Request, slug: string[]) {
   if (is("POST", "cart/add")) {
     const quantity = body.quantity === undefined ? 1 : posInt(body.quantity);
     if (!quantity) return invalid("Adet pozitif bir tamsayı olmalı.");
-    const r = db.cartAdd(u.id, Number(body.productId), quantity);
+    const r = db.cartAdd(u.id, Number(body.productId), quantity, { color: text(body.color, 40), size: text(body.size, 20) });
     return r.error ? fail(r.error) : ok(r.cart);
   }
 
   if (is("PUT", "cart/update")) {
     const quantity = Number(body.quantity);
     if (!Number.isInteger(quantity) || quantity < 0) return invalid("Adet 0 veya pozitif bir tamsayı olmalı.");
-    const r = db.cartUpdate(u.id, Number(body.productId), quantity);
+    const r = db.cartUpdate(u.id, lineId(body), quantity);
     return r.error ? fail(r.error) : ok(r.cart);
   }
 
-  if ((m = is("DELETE", "cart/remove/:productId"))) return ok(db.cartRemove(u.id, Number(m.productId)));
+  if ((m = is("DELETE", "cart/remove/:lineId"))) return ok(db.cartRemove(u.id, lineId({ lineId: decodeURIComponent(m.lineId) })));
+
+  if (is("POST", "cart/coupon")) {
+    const code = text(body.code, 30);
+    if (!code) return invalid("Kupon kodu girin.");
+    const r = db.applyCoupon(u.id, code);
+    return r.error ? invalid(r.error) : ok(r.cart);
+  }
+
+  if (is("DELETE", "cart/coupon")) return ok(db.removeCoupon(u.id));
 
   if (is("DELETE", "cart/clear")) {
     db.cartClear(u.id);
@@ -163,6 +187,17 @@ export async function handle(req: Request, slug: string[]) {
 
   if (is("GET", "order")) return ok(db.orders(u.id));
 
+  if (is("POST", "payment/3ds/start")) {
+    const amount = Number(body.amount);
+    if (!Number.isFinite(amount) || amount <= 0) return invalid("Geçersiz tutar.");
+    return ok(db.start3ds(u.id, amount));
+  }
+
+  if (is("POST", "payment/3ds/verify")) {
+    const r = db.verify3ds(u.id, String(body.txId ?? ""), String(body.code ?? ""));
+    return r.error ? fail(r.error) : ok(r);
+  }
+
   if (is("POST", "order")) {
     const r = db.createOrder(
       u.id,
@@ -170,6 +205,8 @@ export async function handle(req: Request, slug: string[]) {
         shippingAddressId: Number(body.shippingAddressId),
         paymentMethodId: Number(body.paymentMethodId),
         notes: text(body.notes),
+        shippingMethod: (["standard", "express", "pickup"] as const).find((x) => x === body.shippingMethod),
+        paymentToken: text(body.paymentToken, 80),
       },
       text(req.headers.get("idempotency-key"), 64) ?? null,
     );
@@ -251,6 +288,7 @@ export async function handle(req: Request, slug: string[]) {
   }
 
   if (is("GET", "favorite")) return ok(db.favorites(u.id));
+  if (is("GET", "favorite/ids")) return ok(db.favoriteIds(u.id));
 
   if (is("POST", "favorite/add")) {
     const productId = Number(body.productId);
@@ -303,5 +341,51 @@ export async function handle(req: Request, slug: string[]) {
     return err ? invalid(err) : ok(null);
   }
 
+  // ---- Yönetim paneli: yalnızca admin rolü
+  if (slug[0] === "admin") {
+    if (u.role !== "admin") return fail("FORBIDDEN", 403);
+    if (is("GET", "admin/stats")) return ok(db.admin.stats());
+    if (is("GET", "admin/products")) {
+      return ok(
+        db.productsPage({
+          pageNumber: posInt(q.get("pageNumber")) ?? 1,
+          pageSize: Math.min(posInt(q.get("pageSize")) ?? 20, 100),
+          sortBy: "id",
+          sortOrder: "asc",
+          searchTerm: q.get("searchTerm") || undefined,
+          includeInactive: true,
+        }),
+      );
+    }
+    if (is("GET", "admin/orders")) return ok(db.admin.orders(q.get("status") || undefined));
+    if ((m = is("POST", "admin/order/:id/advance"))) {
+      const r = db.admin.advance(Number(m.id));
+      return r.error ? fail(r.error) : ok(r.order);
+    }
+    if ((m = is("PUT", "admin/product/:id"))) {
+      const num = (v: unknown, max: number) => {
+        if (v === undefined) return undefined;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 && n <= max ? n : NaN;
+      };
+      const patch = {
+        unitPrice: num(body.unitPrice, 1_000_000),
+        discount: num(body.discount, 90),
+        unitInStock: num(body.unitInStock, 100_000),
+        isActive: typeof body.isActive === "boolean" ? body.isActive : undefined,
+      };
+      if (Object.values(patch).some((v) => Number.isNaN(v))) return invalid("Fiyat, indirim (%0-90) veya stok değeri geçersiz.");
+      if (patch.unitInStock != null) patch.unitInStock = Math.floor(patch.unitInStock);
+      const r = db.admin.updateProduct(Number(m.id), patch);
+      return r.error ? fail(r.error) : ok(r.product);
+    }
+  }
+
   return fail("NOT_FOUND", 404);
+}
+
+/** Sepet satırı kimliği; eski istemciler yalnızca productId gönderebilir. */
+function lineId(body: Record<string, unknown>) {
+  if (typeof body.lineId === "string") return body.lineId.slice(0, 120);
+  return `${Number(body.productId)}~~`;
 }

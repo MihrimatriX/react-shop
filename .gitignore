@@ -29,3 +29,10 @@ out
 .env*
 !.env.example
 *.tsbuildinfo
+
+# Üretilen ürün görselleri (npm run media)
+public/media
+
+# Playwright
+test-results
+playwright-report

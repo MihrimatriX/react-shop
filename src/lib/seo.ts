@@ -100,7 +100,8 @@ export function websiteJsonLd() {
 
 export function productJsonLd(p: Product) {
   const url = absUrl(`/product/${p.id}`);
-  const brand = p.productName.split(" ")[0] || SITE_NAME;
+  const brand = p.brand || SITE_NAME;
+  const images = (p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : []).map((u) => (u.startsWith("http") ? u : absUrl(u.replace(process.env.NEXT_PUBLIC_BASE_PATH ?? "", ""))));
   const crumbs: [string, string][] = [
     ["Anasayfa", "/"],
     ["Mağaza", "/shop"],
@@ -123,7 +124,7 @@ export function productJsonLd(p: Product) {
         "@type": "Product",
         name: p.productName,
         description: p.description || p.productName,
-        image: p.imageUrl ? [p.imageUrl] : [absUrl("/opengraph-image")],
+        image: images.length ? images : [absUrl("/opengraph-image")],
         sku: `KM-${p.id}`,
         brand: { "@type": "Brand", name: brand },
         category: p.categoryName,
@@ -136,7 +137,7 @@ export function productJsonLd(p: Product) {
             p.unitInStock > 0
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
-          seller: { "@type": "Organization", name: SITE_NAME },
+          seller: { "@type": "Organization", name: p.seller?.name ?? SITE_NAME },
         },
         ...(p.reviewCount > 0
           ? {

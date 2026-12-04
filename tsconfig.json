@@ -38,6 +38,7 @@
   ],
   "exclude": [
     "node_modules",
-    "src/server/catalog.check.ts"
+    "src/server/catalog.check.ts",
+    "scripts"
   ]
 }
