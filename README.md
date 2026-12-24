@@ -50,6 +50,8 @@ Next.js 16 (App Router) ile yazılmış, büyük Türk pazaryerlerini andıran b
 
 ## Hızlı başlangıç
 
+Node.js 22.13+ veya 24+ gerekir (CI ve Docker, Node 26 LTS kullanır).
+
 ```bash
 npm install
 npm run dev
@@ -76,7 +78,7 @@ Docker: `docker compose up --build` (port 5343, harici `proxy-network` ağı ger
 
 `main`'e her push'ta `.github/workflows/pages.yml`:
 
-1. `npm test` çalıştırır,
+1. `npm run lint`, `npm run typecheck` ve `npm test` çalıştırır,
 2. `src/app/api` klasörünü kaldırıp `GITHUB_PAGES=true NEXT_PUBLIC_MOCK_API=true` ile statik export alır (`basePath: /react-shop`),
 3. çıktıyı `/react-shop` alt yolunda sunup Playwright duman testinden geçirir,
 4. testler geçerse yayınlar.
