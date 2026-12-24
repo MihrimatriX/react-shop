@@ -12,6 +12,14 @@ const posInt = (v: unknown) => {
 /** Kırpılmış ve uzunluğu sınırlanmış metin; boşsa undefined. */
 const text = (v: unknown, max = 500) =>
   typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+/** Bozuk yüzde kodlamasında (ör. "%E0") hata fırlatmak yerine null. */
+const decode = (v: string) => {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return null;
+  }
+};
 const invalid = (message: string) => fail("VALIDATION_ERROR", 400, message);
 
 const SETTINGS_KEYS = ["language", "currency", "emailNotifications", "smsNotifications", "marketingEmails"];
@@ -169,7 +177,10 @@ export async function handle(req: Request, slug: string[]) {
     return r.error ? fail(r.error) : ok(r.cart);
   }
 
-  if ((m = is("DELETE", "cart/remove/:lineId"))) return ok(db.cartRemove(u.id, lineId({ lineId: decodeURIComponent(m.lineId) })));
+  if ((m = is("DELETE", "cart/remove/:lineId"))) {
+    const id = decode(m.lineId);
+    return id === null ? invalid("Geçersiz sepet satırı.") : ok(db.cartRemove(u.id, lineId({ lineId: id })));
+  }
 
   if (is("POST", "cart/coupon")) {
     const code = text(body.code, 30);
